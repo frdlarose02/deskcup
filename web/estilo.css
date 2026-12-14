@@ -90,7 +90,7 @@ dialog button { float:right; font-size:23px; line-height:34px; width:36px; borde
 .portada em { color:#f6b397; font:italic 400 1.19em/.88 "Instrument Serif",Georgia,serif; letter-spacing:-.025em }
 .portada p { font-size:clamp(16px,1.3vw,18px); max-width:min(44ch,55%); margin:0; color:var(--marfil); text-wrap:pretty }
 .portada:not([hidden]) + deskcup-app { margin-top:-46px }
-.eslogan { font-size:22px; letter-spacing:-.05em }
+.eslogan { font-size:22px; letter-spacing:-.02em }
 .aviso { font-size:13px }
 @media(max-width:830px) {
   .cabeza { padding:12px 0; gap:5px }

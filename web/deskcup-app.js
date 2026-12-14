@@ -153,13 +153,8 @@ class DeskcupApp extends HTMLElement {
     if (s.fecha && this.#llegadas(s.fecha).includes(s.desde)) return;
     const hoy = fecha(this.#ahora());
     s.fecha = this.#llegadas(hoy).length ? hoy : fecha(this.#ahora() + 86400);
-    // El QR en la mesa conserva la llegada inmediata. Al explorar, sugerir la próxima hora en punto.
-    if (!s.mesa && !s.desde) {
-      s.desde = Math.ceil(this.#ahora() / HORA) * HORA;
-      s.fecha = fecha(s.desde);
-    } else {
-      [s.desde] = this.#llegadas(s.fecha);
-    }
+    // Lo antes posible, para que el pase sirva en la barra casi al momento de pagar.
+    [s.desde] = this.#llegadas(s.fecha);
   }
 
   async #cargar(error) {
