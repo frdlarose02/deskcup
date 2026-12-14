@@ -1,0 +1,13 @@
+.venv/
+node_modules/
+cdk.out/
+__pycache__/
+.pytest_cache/
+.DS_Store
+.env*
+*.zip
+infra/salidas.json
+wordpress/deskcup-reservas/assets/
+respaldo/
+entrega/
+.claude/

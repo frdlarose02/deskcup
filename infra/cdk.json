@@ -1,0 +1,8 @@
+{
+  "app": "node app.ts",
+  "context": {
+    "region": "us-east-2",
+    "demoCentavos": "1",
+    "apartadoSeg": "600"
+  }
+}

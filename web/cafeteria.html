@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi cafetería | Deskcup</title>
+<meta name="description" content="Ocupación, cobros y pagos por revisar de tu cafetería.">
+<link rel="icon" href="icono.svg">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="ancho cabeza">
+  <a class="marca" href="index.html"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M11 10H30A22 22 0 0 1 30 54H11Z" fill="none" stroke="#2f62a3" stroke-width="7" stroke-linejoin="round"/><circle cx="27" cy="32" r="9" fill="#ea7560"/><circle cx="27" cy="32" r="5" fill="#14233a"/><path d="M35.6 28.4h2.4a3.6 3.6 0 0 1 0 7.2h-2.4" fill="none" stroke="#ea7560" stroke-width="3"/></svg>Deskcup</a>
+  <nav aria-label="Secciones"><a href="index.html">Reservar</a><a href="barra.html">Barra</a><a href="cafeteria.html" aria-current=page>Mi cafetería</a></nav>
+</header>
+<main class="ancho">
+  <form class="acceso" id="entrar">
+    <h1>Mi cafetería</h1>
+    <label>Cafetería<select class="entrada" id="cafe"></select></label>
+    <label>Clave<input class="entrada" id="clave" type="password" autocomplete="current-password" required></label>
+    <button class="boton">Entrar</button>
+    <p class="error" role="alert"></p>
+  </form>
+  <div id="trabajo" hidden>
+    <div class="titulo"><h1 id="nombre"></h1><label>Día <input class="entrada" id="fecha" type="date"></label></div>
+    <div class="cifras" id="cifras"></div>
+    <p class="error" id="fallo" role="alert"></p>
+    <section class="bloque" id="revisiones"></section>
+    <section class="bloque" id="ocupacion"></section>
+    <section class="bloque" id="reservas"></section>
+    <details class="bloque" id="codigos"><summary>Códigos QR para tus mesas</summary><p>Pega cada código en su mesa. Quien llegue sin reserva lo escanea y la aparta ahí mismo.</p><div></div></details>
+  </div>
+</main>
+<script type="module" src="cafeteria.js"></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+@font-face { font-family: Archivo; src: url(fonts/archivo.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap }
+:root { --tinta:#14233a; --azul:#2f62a3; --azul2:#1f4679; --coral:#ea7560; --concreto:#dde1e4; --linea:#b9c2cb; --suave:#4b5a6c; --verde:#2c6a43; --rojo:#a5281b }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--concreto); color: var(--tinta); font: 16px/1.5 Archivo, system-ui, sans-serif }
+h1, h2, p { margin: 0 }
+a { color: inherit }
+button, input, select { font: inherit; color: inherit }
+button { cursor: pointer }
+:focus-visible { outline: 3px solid var(--tinta); outline-offset: 2px }
+[hidden] { display: none !important }
+.ancho { width: min(100% - 32px, 1160px); margin-inline: auto }
+.cabeza { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding: 16px 0 }
+.marca { display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 750; font-stretch: 112%; text-decoration: none }
+.marca svg { width: 34px; height: 34px }
+.cabeza nav { display: flex; gap: 20px }
+.cabeza nav a { text-decoration: none; padding: 6px 0; border-bottom: 3px solid transparent }
+.cabeza nav a:hover, .cabeza nav a[aria-current] { border-color: var(--coral) }
+.portada { padding: 18px 0 26px }
+.portada h1 { font-size: clamp(34px, 5.4vw, 60px); line-height: 1.02; font-weight: 750; font-stretch: 116%; letter-spacing: -.02em; max-width: 17ch; text-wrap: balance }
+.portada p { margin-top: 14px; font-size: 18px; max-width: 56ch }
+.eslogan { margin-top: 44px; font-size: clamp(22px, 3.4vw, 34px); font-weight: 750; font-stretch: 114%; line-height: 1.1 }
+.aviso { font-size: 14px; color: var(--suave); max-width: 80ch; padding: 14px 0 40px }
+.error { color: var(--rojo); font-weight: 600 } .error:empty { display: none }
+.boton { border: 0; border-radius: 6px; background: var(--azul); color: #fff; font-weight: 700; padding: 12px 18px }
+.boton:hover:not(:disabled) { background: var(--azul2) }
+.boton.claro { background: #fff; color: var(--tinta); border: 1.5px solid var(--tinta); font-weight: 600; padding: 7px 12px } .boton.claro:hover:not(:disabled) { background: #e8f0fa }
+.boton:disabled { background: #c3cad1; color: #3f4c5b; cursor: default }
+.entrada { padding: 11px 12px; border: 1.5px solid #7d8996; border-radius: 6px; background: #fff; font-size: 16px }
+
+.acceso { max-width: 380px; margin: 40px auto; display: grid; gap: 14px } .acceso label { display: grid; gap: 4px }
+.acceso h1, .titulo h1 { font-size: 34px; font-weight: 750; font-stretch: 112%; line-height: 1.1 }
+
+/* Barra */
+.barra { display: grid; gap: 24px; padding: 8px 0 40px }
+.lector { display: grid; gap: 16px; align-content: start } .lector > * { min-width: 0 }
+.camara { position: relative; aspect-ratio: 4/3; border-radius: 8px; overflow: hidden; background: var(--tinta); color: #fff; display: grid; place-items: center; text-align: center; padding: 20px }
+.camara p { margin-bottom: 16px } .camara video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+.manual { display: flex; gap: 10px; align-items: end } .manual label { flex: 1; min-width: 0 } .manual input { width: 100%; text-transform: uppercase; letter-spacing: .1em; font-size: 20px }
+.persona { background: #fff; border-radius: 8px; padding: 24px; border-top: 10px solid var(--linea); align-self: start; display: grid; gap: 10px }
+.persona.si { border-color: #3f9160 } .persona.no { border-color: var(--rojo) }
+.persona h2 { font-size: 28px; line-height: 1.1 } .mesaGrande { font-size: 24px; line-height: 1 } .mesaGrande b { font-size: 92px; font-weight: 800; font-stretch: 116% }
+.llevar { background: #cfdcec; border-left: 6px solid var(--azul); padding: 10px 14px; font-weight: 650 }
+.accion { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-top: 1px solid var(--linea); padding-top: 12px } .accion small { display: block; color: var(--suave) } .accion button { flex: none }
+@media (min-width: 820px) { .barra { grid-template-columns: 5fr 6fr } }
+
+/* Mi cafetería */
+.titulo { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; align-items: end; padding: 12px 0 20px }
+.cifras { display: flex; flex-wrap: wrap; gap: 12px 40px; background: var(--azul2); color: #fff; border-radius: 8px; padding: 18px 22px }
+.cifras div { font-size: 15px; color: #dbe7f5; max-width: 21ch } .cifras b { display: block; font-size: 30px; line-height: 1.2; color: #fff; font-variant-numeric: tabular-nums }
+.bloque { display: block; background: #fff; border-radius: 8px; margin: 20px 0; overflow-x: auto }
+.bloque h2, .bloque summary { font-size: 19px; font-weight: 700; padding: 16px 18px 10px } .bloque summary { cursor: pointer; padding-bottom: 16px } .bloque > p { padding: 0 18px 18px; color: var(--suave) } .bloque > p b { color: var(--tinta) }
+.grafica { display: flex; align-items: end; gap: 2px; height: 130px; padding: 0 18px 30px; min-width: 520px }
+.grafica div { flex: 1; height: 100%; display: flex; align-items: end; position: relative; background: #eef0f1 } .grafica i { width: 100%; background: var(--azul) } .grafica span { position: absolute; top: 100%; left: 0; font-size: 13px; color: var(--suave) }
+#codigos div { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 16px; padding: 0 18px 20px } #codigos a { text-align: center; font-weight: 650; text-decoration: none }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums } th { text-align: left; font-size: 14px; font-weight: 600; color: var(--suave) }
+th, td { padding: 10px 8px; border-top: 1px solid #dfe4e8; vertical-align: top; white-space: nowrap } th:first-child, td:first-child { padding-left: 18px } th:last-child, td:last-child { padding-right: 18px } td small { display: block; color: var(--suave); font-size: 13px }
+.estado { font-weight: 650 } .estado::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; background: #8d99a6; vertical-align: -1px }
+.estado.pagada::before { background: #3f9160 } .estado.apartada::before { background: var(--coral) } .estado.revision::before { background: var(--rojo) }
+.resolver { display: flex; gap: 8px } .resolver input { width: 190px; padding: 7px 10px }
+@media print { .cabeza, .titulo, .cifras, .bloque:not(#codigos), #codigos summary, #codigos p { display: none } }

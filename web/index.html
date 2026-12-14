@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deskcup: aparta tu mesa para trabajar</title>
+<meta name="description" content="Reserva una mesa con contacto, internet y café en cafeterías cerca de ti. Paga con CoDi y llega con tu lugar seguro.">
+<link rel="icon" href="icono.svg">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="ancho cabeza">
+  <a class="marca" href="index.html"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M11 10H30A22 22 0 0 1 30 54H11Z" fill="none" stroke="#2f62a3" stroke-width="7" stroke-linejoin="round"/><circle cx="27" cy="32" r="9" fill="#ea7560"/><circle cx="27" cy="32" r="5" fill="#14233a"/><path d="M35.6 28.4h2.4a3.6 3.6 0 0 1 0 7.2h-2.4" fill="none" stroke="#ea7560" stroke-width="3"/></svg>Deskcup</a>
+  <nav aria-label="Secciones"><a href="index.html" aria-current=page>Reservar</a><a href="barra.html">Barra</a><a href="cafeteria.html">Mi cafetería</a></nav>
+</header>
+<main class="ancho">
+  <div class="portada">
+    <h1>Tu mesa para trabajar ya te está esperando.</h1>
+    <p>Aparta en la cafetería más cercana una mesa con contacto, internet y café. Es tuya desde que pagas, a la hora que elegiste.</p>
+  </div>
+  <deskcup-app></deskcup-app>
+  <p class="error" id="fallo" role="alert"></p>
+  <noscript>Para reservar necesitas activar JavaScript.</noscript>
+  <p class="eslogan" lang="en">Your desk. Your cup. By the hour.</p>
+  <p class="aviso">Las cafeterías de esta demostración son ficticias; sus ubicaciones, precios y velocidades son de ejemplo. El cobro con CoDi sí es real y va directo a la cuenta bancaria configurada: Deskcup nunca recibe tu dinero. Tu ubicación se usa solo en tu navegador.</p>
+</main>
+<script type="module" src="inicio.js"></script>
+</body>
+</html>

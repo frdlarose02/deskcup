@@ -1,0 +1,85 @@
+{
+  "panelCentavos": 2000,
+  "cafeCadaMin": 45,
+  "premios": [
+    { "visita": 1, "tipo": "descuento", "porcentaje": 20, "texto": "20% en tu siguiente reserva" },
+    { "visita": 3, "tipo": "barra", "texto": "Cambia tu café por una bebida especial" },
+    { "visita": 6, "tipo": "barra", "texto": "Un pan o postre de la casa" },
+    { "visita": 10, "tipo": "barra", "texto": "Una comida de la casa" }
+  ],
+  "cafeterias": [
+    {
+      "id": "tres-tazas", "nombre": "Tres Tazas", "colonia": "Polanco",
+      "lat": 19.4330, "lng": -99.1990, "abre": 7, "cierra": 21, "dias": [0, 1, 2, 3, 4, 5, 6],
+      "centavosHora": 7000, "mbps": 120, "paneles": 3, "cuentaPey": null,
+      "detalle": "Un salón al fondo, separado de la barra, con luz de jardín.",
+      "wifi": { "red": "TresTazas-Trabajo", "clave": "deskcup-ejemplo" },
+      "plano": { "barra": [2, 4, 12, 52], "ventanas": [[30, 0, 56, 0], [66, 0, 92, 0]], "plantas": [[20, 8], [96, 55]] },
+      "mesas": [
+        { "id": "1", "x": 26, "y": 8, "w": 18, "h": 11, "lugares": 1, "zona": "Concentración" },
+        { "id": "2", "x": 51, "y": 8, "w": 18, "h": 11, "lugares": 1, "zona": "Concentración" },
+        { "id": "3", "x": 76, "y": 8, "w": 18, "h": 11, "lugares": 1, "zona": "Concentración" },
+        { "id": "4", "x": 26, "y": 37, "w": 18, "h": 11, "lugares": 1, "zona": "Creación" },
+        { "id": "5", "x": 51, "y": 37, "w": 18, "h": 11, "lugares": 2, "zona": "Creación" },
+        { "id": "6", "x": 76, "y": 35, "w": 18, "h": 15, "lugares": 4, "zona": "Networking" }
+      ]
+    },
+    {
+      "id": "cafe-balcon", "nombre": "Café Balcón", "colonia": "Anzures",
+      "lat": 19.4345, "lng": -99.1800, "abre": 8, "cierra": 20, "dias": [0, 1, 2, 3, 4, 5],
+      "centavosHora": 6500, "mbps": 85, "paneles": 2, "cuentaPey": null,
+      "detalle": "Planta alta tranquila, con balcón a la calle.",
+      "wifi": { "red": "Balcon-Trabajo", "clave": "deskcup-ejemplo" },
+      "plano": { "barra": [30, 48, 40, 10], "ventanas": [[100, 6, 100, 52]], "plantas": [[6, 8], [92, 54]] },
+      "mesas": [
+        { "id": "1", "x": 8, "y": 22, "w": 18, "h": 11, "lugares": 1, "zona": "Concentración" },
+        { "id": "2", "x": 32, "y": 8, "w": 18, "h": 11, "lugares": 1, "zona": "Concentración" },
+        { "id": "3", "x": 56, "y": 8, "w": 18, "h": 11, "lugares": 2, "zona": "Creación" },
+        { "id": "4", "x": 72, "y": 29, "w": 20, "h": 14, "lugares": 4, "zona": "Networking" }
+      ]
+    },
+    {
+      "id": "molino-norte", "nombre": "Molino Norte", "colonia": "Roma Norte",
+      "lat": 19.4185, "lng": -99.1620, "abre": 0, "cierra": 24, "dias": [0, 1, 2, 3, 4, 5, 6],
+      "centavosHora": 6000, "mbps": 100, "paneles": 3, "cuentaPey": null,
+      "detalle": "Abierta las 24 horas, para entregas de madrugada.",
+      "wifi": { "red": "Molino-Trabajo", "clave": "deskcup-ejemplo" },
+      "plano": { "barra": [84, 4, 13, 34], "ventanas": [[0, 8, 0, 30], [0, 36, 0, 54]], "plantas": [[78, 54], [8, 6]] },
+      "mesas": [
+        { "id": "1", "x": 8, "y": 14, "w": 18, "h": 11, "lugares": 1, "zona": "Concentración" },
+        { "id": "2", "x": 8, "y": 39, "w": 18, "h": 11, "lugares": 1, "zona": "Concentración" },
+        { "id": "3", "x": 34, "y": 14, "w": 18, "h": 11, "lugares": 1, "zona": "Creación" },
+        { "id": "4", "x": 34, "y": 39, "w": 18, "h": 11, "lugares": 2, "zona": "Creación" },
+        { "id": "5", "x": 60, "y": 25, "w": 18, "h": 15, "lugares": 4, "zona": "Networking" }
+      ]
+    },
+    {
+      "id": "patio-olmo", "nombre": "Patio Olmo", "colonia": "Del Valle",
+      "lat": 19.3850, "lng": -99.1665, "abre": 8, "cierra": 21, "dias": [0, 1, 2, 3, 4, 5, 6],
+      "centavosHora": 5500, "mbps": 60, "paneles": 2, "cuentaPey": null,
+      "detalle": "Tres mesas en un patio techado, lejos del ruido de la avenida.",
+      "wifi": { "red": "Olmo-Trabajo", "clave": "deskcup-ejemplo" },
+      "plano": { "barra": [4, 46, 34, 11], "ventanas": [[12, 0, 88, 0]], "plantas": [[8, 9], [50, 30], [93, 53]] },
+      "mesas": [
+        { "id": "1", "x": 20, "y": 14, "w": 18, "h": 11, "lugares": 1, "zona": "Concentración" },
+        { "id": "2", "x": 62, "y": 10, "w": 18, "h": 11, "lugares": 1, "zona": "Creación" },
+        { "id": "3", "x": 62, "y": 36, "w": 20, "h": 14, "lugares": 4, "zona": "Networking" }
+      ]
+    },
+    {
+      "id": "casa-lienzo", "nombre": "Casa Lienzo", "colonia": "Coyoacán",
+      "lat": 19.3505, "lng": -99.1620, "abre": 8, "cierra": 22, "dias": [0, 1, 2, 3, 4, 5, 6],
+      "centavosHora": 5500, "mbps": 90, "paneles": 2, "cuentaPey": null,
+      "detalle": "Casona con mesas amplias, buena para dibujar o maquetar.",
+      "wifi": { "red": "Lienzo-Trabajo", "clave": "deskcup-ejemplo" },
+      "plano": { "barra": [4, 4, 32, 10], "ventanas": [[100, 8, 100, 28], [100, 34, 100, 54]], "plantas": [[42, 8], [6, 54]] },
+      "mesas": [
+        { "id": "1", "x": 74, "y": 12, "w": 18, "h": 11, "lugares": 1, "zona": "Concentración" },
+        { "id": "2", "x": 74, "y": 37, "w": 18, "h": 11, "lugares": 1, "zona": "Concentración" },
+        { "id": "3", "x": 48, "y": 12, "w": 18, "h": 11, "lugares": 2, "zona": "Creación" },
+        { "id": "4", "x": 46, "y": 36, "w": 20, "h": 14, "lugares": 2, "zona": "Creación" },
+        { "id": "5", "x": 14, "y": 28, "w": 20, "h": 15, "lugares": 4, "zona": "Networking" }
+      ]
+    }
+  ]
+}

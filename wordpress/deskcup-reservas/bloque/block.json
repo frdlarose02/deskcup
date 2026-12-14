@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "deskcup/reservas",
+  "title": "Deskcup Reservas",
+  "category": "widgets",
+  "icon": "coffee",
+  "description": "Mesas para trabajar por hora, pagadas con CoDi.",
+  "keywords": ["reservas", "coworking", "pagos"],
+  "attributes": { "cafe": { "type": "string", "default": "" } },
+  "supports": { "html": false, "align": ["wide"] },
+  "textdomain": "deskcup-reservas",
+  "editorScript": "deskcup-bloque"
+}

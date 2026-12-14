@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barra | Deskcup</title>
+<meta name="description" content="Recibe a quien reservó, sirve su café y entrega sus premios.">
+<link rel="icon" href="icono.svg">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="ancho cabeza">
+  <a class="marca" href="index.html"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M11 10H30A22 22 0 0 1 30 54H11Z" fill="none" stroke="#2f62a3" stroke-width="7" stroke-linejoin="round"/><circle cx="27" cy="32" r="9" fill="#ea7560"/><circle cx="27" cy="32" r="5" fill="#14233a"/><path d="M35.6 28.4h2.4a3.6 3.6 0 0 1 0 7.2h-2.4" fill="none" stroke="#ea7560" stroke-width="3"/></svg>Deskcup</a>
+  <nav aria-label="Secciones"><a href="index.html">Reservar</a><a href="barra.html" aria-current=page>Barra</a><a href="cafeteria.html">Mi cafetería</a></nav>
+</header>
+<main class="ancho">
+  <form class="acceso" id="entrar">
+    <h1>Barra</h1>
+    <label>Cafetería<select class="entrada" id="cafe"></select></label>
+    <label>Clave<input class="entrada" id="clave" type="password" autocomplete="current-password" required></label>
+    <button class="boton">Entrar</button>
+    <p class="error" role="alert"></p>
+  </form>
+  <div id="trabajo" class="barra" hidden>
+    <section class="lector">
+      <div class="camara">
+        <video id="video" playsinline muted hidden></video>
+        <div id="sinCamara"><p id="avisoCamara">Escanea el pase con la cámara de este dispositivo.</p><button class="boton" id="encender">Encender cámara</button></div>
+      </div>
+      <form class="manual" id="manual">
+        <label>O escribe el código<input class="entrada" id="codigo" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
+        <button class="boton">Revisar</button>
+      </form>
+      <p class="error" id="fallo" role="alert"></p>
+    </section>
+    <section id="persona" class="persona" aria-live="polite"></section>
+  </div>
+</main>
+<script src="vendor/jsQR.js"></script>
+<script type="module" src="barra.js"></script>
+</body>
+</html>
