@@ -1,0 +1,39 @@
+@font-face {
+  font-family:"Hanken Grotesk"; font-style:normal; font-weight:400; font-display:swap;
+  src:url("fonts/HankenGrotesk-w400.woff2") format("woff2");
+}
+@font-face {
+  font-family:"Hanken Grotesk"; font-style:normal; font-weight:500; font-display:swap;
+  src:url("fonts/HankenGrotesk-w500.woff2") format("woff2");
+}
+@font-face {
+  font-family:"Hanken Grotesk"; font-style:normal; font-weight:600; font-display:swap;
+  src:url("fonts/HankenGrotesk-w600.woff2") format("woff2");
+}
+@font-face {
+  font-family:"Hanken Grotesk"; font-style:normal; font-weight:700; font-display:swap;
+  src:url("fonts/HankenGrotesk-w700.woff2") format("woff2");
+}
+@font-face {
+  font-family:"Hanken Grotesk"; font-style:normal; font-weight:800; font-display:swap;
+  src:url("fonts/HankenGrotesk-w800.woff2") format("woff2");
+}
+
+@font-face {
+  font-family:"Instrument Serif"; font-style:italic; font-weight:400; font-display:swap;
+  src:local("Instrument Serif Italic"),local("InstrumentSerif-Italic"),
+    url("https://cdn.jsdelivr.net/npm/@fontsource/instrument-serif@5/files/instrument-serif-latin-400-italic.woff2") format("woff2");
+}
+
+/* Variables con prefijo para que el bloque de WordPress no cambie el tema del sitio. */
+:root {
+  --dc-tinta:#172B3A;
+  --dc-azul:#294653;
+  --dc-terracota:#D97B59;
+  --dc-marfil:#F7F5EF;
+  --dc-verde:#527461;
+  --dc-blanco:#FFFFFF;
+  --dc-linea:#E3E1D9;
+  --dc-suave:#536269;
+  --dc-fuente:"Hanken Grotesk",system-ui,sans-serif;
+}

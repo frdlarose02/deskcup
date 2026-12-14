@@ -83,7 +83,8 @@ Para desplegar, sigue [DESPLIEGUE.md](DESPLIEGUE.md).
 | --- | --- | --- |
 | QR Code Generator for JavaScript, Kazuhiko Arase | MIT | Dibujar los QR |
 | jsQR | Apache 2.0 | Leer pases con la cámara |
-| Archivo | OFL 1.1 | Tipografía |
+| Hanken Grotesk | OFL 1.1 | Interfaz y reservas. Archivos locales en `web/fonts` |
+| Instrument Serif Italic | OFL 1.1 | Énfasis en portada. Carga desde jsDelivr con Georgia de respaldo |
 | AWS CDK | Apache 2.0 | Despliegue |
 | moto, pytest, standardwebhooks | Apache 2.0 y MIT | Solo desarrollo y pruebas |
 

@@ -157,14 +157,25 @@ def catalogo():
 
 
 def _libres(cafe, desde, hasta):
-    tramos = _tramos(desde, hasta)
-    if not all(_abierta(cafe, x) for x in tramos):
+    """Minutos seguidos desde la llegada, con un horizonte de 24 h para sedes sin cierre."""
+    cierre = next((x for x in _tramos(desde, desde + DIA) if not _abierta(cafe, x)), desde + DIA)
+    if cierre == desde:
         return {"abierta": False, "mesas": [], "paneles": 0}
-    tomados = set().union(*_ocupacion(cafe, desde, hasta - 1).values())
+    ocupacion = _ocupacion(cafe, desde, cierre - 1)
+    minutos = {}
+    for mesa in cafe["mesas"]:
+        recurso = f"mesa{mesa['id']}"
+        fin = next((x for x in _tramos(desde, cierre) if recurso in ocupacion.get(x, ())), cierre)
+        minutos[mesa["id"]] = (fin - desde) // 60
+
+    # Un panel reservado más tarde no reduce el inventario del intervalo solicitado.
+    tomados = set().union(*(recursos for x, recursos in ocupacion.items() if x < hasta))
     return {
-        "abierta": True,
-        "mesas": [m["id"] for m in cafe["mesas"] if f"mesa{m['id']}" not in tomados],
-        "paneles": sum(f"panel{i}" not in tomados for i in range(1, cafe["paneles"] + 1)),
+        "abierta": hasta <= cierre,
+        "mesas": [ident for ident, n in minutos.items() if n * 60 >= hasta - desde],
+        "minutosLibres": minutos,
+        "paneles": sum(f"panel{i}" not in tomados for i in range(1, cafe["paneles"] + 1))
+        if hasta <= cierre else 0,
     }
 
 

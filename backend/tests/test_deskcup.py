@@ -442,3 +442,38 @@ def test_nunca_se_guarda_la_clabe(reloj, capsys):
     pagar(r, reloj)
     assert "999999999999999999" not in str(reservas.tabla().scan()["Items"])
     assert "999999999999999999" not in capsys.readouterr().out
+
+
+def test_tiempo_continuo_y_reserva_contigua(reloj):
+    # A las 12:00 se puede llegar hasta las 18:00, sin invadir la siguiente reserva.
+    _, r = apartar(desde=T0 + 6 * config.HORA, mesa="2", panel=True)
+    assert pagar(r, reloj)[0] == 200
+    assert apartar(desde=T0 + 8 * config.HORA, mesa="2")[0] == 200
+    datos = libres(horas=6)
+    assert datos["minutosLibres"]["2"] == 360
+    assert datos["minutosLibres"]["1"] == 540  # libre hasta el cierre
+    assert "2" in datos["mesas"] and datos["paneles"] == 3
+    assert "2" not in libres(horas=7)["mesas"]
+    assert libres(horas=7)["minutosLibres"]["2"] == 360
+    assert libres(T0 + 6 * config.HORA)["minutosLibres"]["2"] == 0
+    assert libres(T0 + 7 * config.HORA)["minutosLibres"]["2"] == 60
+
+
+def test_tiempo_continuo_media_hora_y_apartado_vencido(reloj):
+    _, r = apartar(desde=T0 + 5 * config.BLOQUE)
+    assert libres()["minutosLibres"]["1"] == 150
+    assert "1" in libres(horas=2)["mesas"]
+    assert "1" not in libres(horas=3)["mesas"]
+    reloj.t = r["venceEn"] + config.GRACIA_SEG + 1
+    assert libres()["minutosLibres"]["1"] == 540
+
+
+def test_tiempo_continuo_cierre_y_medianoche():
+    tarde = libres(desde=T0 + 17 * config.BLOQUE)
+    assert not tarde["abierta"] and tarde["mesas"] == []
+    assert tarde["minutosLibres"]["1"] == 30
+    assert apartar(desde=T0 + 14 * config.HORA, cafe="molino-norte")[0] == 200
+    noche = libres(desde=T0 + 11 * config.HORA, horas=3, cafe="molino-norte")
+    assert noche["minutosLibres"]["1"] == 180
+    assert noche["minutosLibres"]["2"] == 1440
+    assert "1" in noche["mesas"]

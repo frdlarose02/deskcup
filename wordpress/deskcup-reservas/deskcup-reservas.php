@@ -52,6 +52,7 @@ function deskcup_mostrar( $atributos ) {
 			? '<p>' . esc_html__( 'Deskcup: falta configurar la dirección del API en Deskcup > Ajustes. Solo tú ves este aviso.', 'deskcup-reservas' ) . '</p>'
 			: '';
 	}
+	wp_enqueue_style( 'deskcup-identidad', plugins_url( 'assets/identidad.css', __FILE__ ), array(), DESKCUP_VERSION );
 	wp_enqueue_script_module( DESKCUP_MODULO );
 	$cafe = $atributos['cafe'] ? $atributos['cafe'] : get_option( 'deskcup_cafe', '' );
 	return sprintf(

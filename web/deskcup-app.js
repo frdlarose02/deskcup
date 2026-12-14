@@ -2,7 +2,7 @@
 // Vive en un Shadow DOM para que el tema del sitio que lo inserta no lo rompa.
 // La ubicación se usa solo aquí, en el navegador: nunca se envía al servidor.
 import { codigo, dia, diaCorto, dinero, distancia, fecha, h, hora, horas, lejos, pedir, rango } from './comun.js';
-import { mapa, plano, ZONAS } from './plano.js';
+import { mapa, plano } from './plano.js';
 import { dibujarQR, guardarQR } from './qr.js';
 import { ESTILO } from './deskcup-estilo.js';
 
@@ -10,8 +10,39 @@ const HORA = 3600;
 const BLOQUE = 1800;
 const LUGARES = {
   Polanco: [19.4335, -99.1955], 'Roma Norte': [19.4190, -99.1630], Condesa: [19.4125, -99.1740], Centro: [19.4326, -99.1332],
-  Narvarte: [19.3960, -99.1540], 'Del Valle': [19.3840, -99.1680], Coyoacán: [19.3500, -99.1620], 'Santa Fe': [19.3595, -99.2590],
+  'Del Valle': [19.3840, -99.1680], Coyoacán: [19.3500, -99.1620],
 };
+const trazos = {
+  zona: 'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  dia: 'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18M7 14h2m3 0h2m-7 3h2',
+  hora: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l3 2',
+  tiempo: 'M9 2h6m-3 0v3m6 2 2-2m0 8a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM12 13l3-4',
+  buscar: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
+  mapa: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15m6-12v15',
+  lista: 'M4 5h1m4 0h11M4 12h1m4 0h11M4 19h1m4 0h11',
+  wifi: 'M2 8q10-8 20 0M5 12q7-6 14 0M8 16q4-4 8 0M12 19h.1',
+  foto: 'M4 4h16v16H4ZM4 17l5-5 3 3 3-4 5 5M10 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
+  plano: 'M3 3h18v18H3ZM3 12h9V3m0 18v-4m5-5h4',
+  flecha: 'M4 12h16m-6-6 6 6-6 6',
+};
+function icono(nombre) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', 'icono');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', trazos[nombre]);
+  svg.append(path);
+  return svg;
+}
+
+function imagen(c, alt = '') {
+  const img = h('img', { src: new URL(`fotos/${encodeURIComponent(c.id)}.jpg`, import.meta.url).href, alt });
+  img.addEventListener('error', () => { img.src = new URL('fotos/cafe.jpg', import.meta.url).href; }, { once: true });
+  return img;
+}
+
 const MEMORIA = 'deskcup';
 
 const memoria = {
@@ -33,6 +64,18 @@ class DeskcupApp extends HTMLElement {
   #horaElegida = null;
   #temporizadores = [];
   #turno = 0;
+  #actualizando = false;
+  #mapa = false;
+  #marco = '';
+  #ultimaConsulta = '';
+  #foto = false;
+  #ir(selector) {
+    const nodo = this.#caja.querySelector(selector);
+    if (!nodo) return;
+    nodo.focus({ preventScroll: true });
+    nodo.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+  }
+  verPremios() { this.#ir('.tarjeta'); }
 
   connectedCallback() {
     this.#raiz.replaceChildren(h('style', {}, ESTILO), this.#caja);
@@ -97,7 +140,9 @@ class DeskcupApp extends HTMLElement {
   async #explorar() {
     this.#parar();
     this.#reserva = null;
+    this.#ultimaConsulta = '';
     this.#enlazar(null);
+    this.dispatchEvent(new CustomEvent('deskcup:estado', { detail: { estado: 'explorar' } }));
     await this.#cargar();
     this.#temporizadores.push(setInterval(() => { if (!document.hidden) this.#cargar().catch(() => {}); }, 15000));
   }
@@ -108,7 +153,13 @@ class DeskcupApp extends HTMLElement {
     if (s.fecha && this.#llegadas(s.fecha).includes(s.desde)) return;
     const hoy = fecha(this.#ahora());
     s.fecha = this.#llegadas(hoy).length ? hoy : fecha(this.#ahora() + 86400);
-    [s.desde] = this.#llegadas(s.fecha);
+    // El QR en la mesa conserva la llegada inmediata. Al explorar, sugerir la próxima hora en punto.
+    if (!s.mesa && !s.desde) {
+      s.desde = Math.ceil(this.#ahora() / HORA) * HORA;
+      s.fecha = fecha(s.desde);
+    } else {
+      [s.desde] = this.#llegadas(s.fecha);
+    }
   }
 
   async #cargar(error) {
@@ -122,18 +173,35 @@ class DeskcupApp extends HTMLElement {
     s.cafe ??= (this.#ordenadas().find((c) => this.#libres(c).length) ?? this.#ordenadas()[0]).id;
     const d = await pedir(this.api, `/cafeterias/${s.cafe}/dia?fecha=${s.fecha}`);
     if (turno !== this.#turno || this.#reserva) return;
+    // El sondeo no debe desmontar un formulario o una lista que no cambiaron.
+    const consulta = JSON.stringify([this.#contexto(), s.cafe, s.desde, s.horas, d.tramos, this.#red]);
+    if (!error && !this.#actualizando && consulta === this.#ultimaConsulta) return;
+    this.#ultimaConsulta = consulta;
     this.#dia = d;
     if (s.mesa && !this.#libres(this.cafe).includes(s.mesa)) {
-      error ??= `La mesa ${s.mesa} no está libre a esa hora. Elige otra del plano.`;
+      const minutos = this.#red[s.cafe].minutosLibres?.[s.mesa];
+      error ??= minutos
+        ? `La mesa ${s.mesa} solo está libre hasta las ${hora(s.desde + minutos * 60)}. Ajusta la duración o elige otra mesa.`
+        : `La mesa ${s.mesa} no está libre a esa hora. Elige otra del plano.`;
       s.mesa = null;
     }
     if (!this.#red[s.cafe].paneles) s.panel = false;
+    this.#actualizando = false;
     this.#pintar(error);
   }
 
   #cambiar(cambio) {
     Object.assign(this.#sel, cambio);
-    this.#cargar().catch((e) => this.#pintar(e.message));
+    this.#actualizando = true;
+    const detalle = this.#caja.querySelector('.detalle');
+    detalle.inert = true;
+    detalle.setAttribute('aria-busy', 'true');
+    const carga = this.#cargar();
+    const turno = this.#turno;
+    return carga.catch((e) => {
+      if (turno !== this.#turno || this.#reserva) return;
+      this.#pintar(e.message);
+    });
   }
 
   #llegar(desde) {
@@ -149,6 +217,7 @@ class DeskcupApp extends HTMLElement {
   }
 
   #ubicar(lugar) {
+    this.#foto = false;
     this.#yo = lugar;
     this.#avisoLugar = '';
     const cerca = this.#ordenadas().find((c) => this.#libres(c).length) ?? this.#ordenadas()[0];
@@ -165,49 +234,162 @@ class DeskcupApp extends HTMLElement {
       fallo, { timeout: 8000, maximumAge: 60000 });
   }
 
+  #controlLlegada(foco) {
+    const s = this.#sel;
+    return h('select', { 'data-foco': foco, onchange: e => this.#llegar(Number(e.target.value)) },
+      this.#llegadas(s.fecha).map(t => h('option', { value: t, selected: t === s.desde }, hora(t))));
+  }
+
+  #controlDuracion(foco) {
+    return h('select', { 'data-foco': foco, onchange: e => this.#cambiar({ horas: Number(e.target.value) }) },
+      Array.from({ length: this.catalogo.maxHoras }, (_, i) =>
+        h('option', { value: i + 1, selected: i + 1 === this.#sel.horas }, horas(i + 1))));
+  }
+
+  #horarioPlano(hasta) {
+    const s = this.#sel;
+    return h('div', { class: 'turno', role: 'group', 'aria-label': 'Horario de tu mesa' },
+      h('label', {}, h('span', {}, icono('hora'), 'Llegada'), this.#controlLlegada('pHora')),
+      h('label', {}, h('span', {}, icono('tiempo'), 'Duración'), this.#controlDuracion('pHoras')),
+      h('div', { class: 'salida', role: 'status' }, h('span', {}, 'Salida'),
+        h('b', {}, hora(hasta)), fecha(hasta) !== s.fecha && h('small', {}, 'Día siguiente')));
+  }
+
   #filtros() {
     const s = this.#sel;
     const hoy = this.#ahora();
     const dias = Array.from({ length: this.catalogo.maxDias }, (_, i) => hoy + i * 86400).filter((t) => this.#llegadas(fecha(t)).length);
-    const campo = (texto, control) => h('label', {}, texto, control);
+    const campo = (tipo, texto, control) => h('label', {}, icono(tipo), h('span', {}, texto), control);
     const opcion = (valor, texto, actual) => h('option', { value: valor, selected: String(valor) === String(actual) }, texto);
     return h('div', { class: 'filtros' },
-      campo('Día', h('select', { 'data-foco': 'fDia', onchange: (e) => {
+      this.lista.length > 1 && campo('zona', 'Ubicación', h('select', { 'data-foco': 'fLugar', onchange: (e) => {
+        if (e.target.value === 'gps') return this.#usarUbicacion();
+        if (!e.target.value) return this.#ubicar(null);
+        const p = LUGARES[e.target.value];
+        if (p) this.#ubicar({ lat: p[0], lng: p[1], nombre: e.target.value });
+      } }, opcion('', 'Todas las zonas', this.#yo ? '-' : ''), opcion('gps', 'Mi ubicación', this.#yo?.nombre === 'Tu ubicación' ? 'gps' : '-'),
+      Object.keys(LUGARES).map((l) => opcion(l, l, this.#yo?.nombre)))),
+      campo('dia', 'Fecha', h('select', { 'data-foco': 'fDia', onchange: (e) => {
         const f = e.target.value;
         const mismas = this.#llegadas(f);
         // Si nadie eligió hora: lo antes posible hoy, y las 10:00 cualquier otro día.
         const reloj = this.#horaElegida ?? (f === fecha(hoy) ? null : '10:00');
         this.#cambiar({ fecha: f, desde: mismas.find((t) => hora(t) === reloj) ?? mismas[0] });
       } }, dias.map((t) => opcion(fecha(t), fecha(t) === fecha(hoy) ? 'Hoy' : dia(t), s.fecha)))),
-      campo('Llegas a las', h('select', { 'data-foco': 'fHora', onchange: (e) => this.#llegar(Number(e.target.value)) },
-        this.#llegadas(s.fecha).map((t) => opcion(t, hora(t), s.desde)))),
-      campo('Te quedas', h('select', { 'data-foco': 'fHoras', onchange: (e) => this.#cambiar({ horas: Number(e.target.value) }) },
-        Array.from({ length: this.catalogo.maxHoras }, (_, i) => opcion(i + 1, horas(i + 1), s.horas)))),
-      this.lista.length > 1 && campo('Cerca de', h('select', { 'data-foco': 'fLugar', onchange: (e) => {
-        if (e.target.value === 'gps') return this.#usarUbicacion();
-        const p = LUGARES[e.target.value];
-        if (p) this.#ubicar({ lat: p[0], lng: p[1], nombre: e.target.value });
-      } }, opcion('', 'Elige tu zona', this.#yo ? '-' : ''), opcion('gps', 'Mi ubicación', this.#yo?.nombre === 'Tu ubicación' ? 'gps' : '-'),
-      Object.keys(LUGARES).map((l) => opcion(l, l, this.#yo?.nombre)))));
+      campo('hora', 'Llegada', this.#controlLlegada('fHora')),
+      campo('tiempo', 'Duración', this.#controlDuracion('fHoras')),
+      h('button', { class: 'principal buscar', 'data-foco': 'buscar', onclick: () => this.#ir(this.lista.length > 1 ? '.cerca' : '.detalle') },
+        icono('buscar'), this.lista.length > 1 ? 'Ver espacios' : 'Ver mesas'));
+  }
+
+  // El diálogo va fuera de la lista para conservar el zoom al actualizar las mesas.
+  #verCalles() {
+    const { lat, lng, nombre, colonia } = this.cafe;
+    const caja = [lng - 0.008, lat - 0.006, lng + 0.008, lat + 0.006].map(n => n.toFixed(6)).join(',');
+    const params = new URLSearchParams({ bbox: caja, layer: 'mapnik', marker: [lat, lng].join(',') });
+    const cerrar = () => modal.close();
+    const modal = h('dialog', { class: 'calles', 'aria-label': 'Mapa de ' + nombre,
+      onclose: () => { modal.remove(); this.#caja.querySelector('[data-foco=calles]')?.focus({ preventScroll: true }); } },
+      h('header', {}, h('div', {}, h('h3', {}, nombre), h('small', {}, colonia + ' · Ubicación de ejemplo')),
+        h('button', { class: 'vista', onclick: cerrar, autofocus: true }, 'Cerrar')),
+      navigator.onLine === false
+        ? h('p', { class: 'nota' }, 'Sin conexión. Vuelve al mapa de zonas para elegir otra cafetería.')
+        : h('iframe', { title: 'Calles de ' + colonia, src: 'https://www.openstreetmap.org/export/embed.html?' + params,
+          referrerpolicy: 'no-referrer' }),
+      h('a', { href: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=16/${lat}/${lng}`,
+        target: '_blank', rel: 'noopener noreferrer' }, 'Abrir en OpenStreetMap ↗'));
+    this.#raiz.append(modal);
+    modal.showModal();
   }
 
   #lista() {
-    const ver = (cafe) => {
-      this.#cambiar({ cafe, mesa: null });
-      if (this.#caja.clientWidth < 860) this.#caja.querySelector('.detalle').scrollIntoView({ behavior: 'smooth' });
+    const mover = (paso) => {
+      const lista = this.#caja.querySelector('.cafes');
+      const tarjetas = [...lista.children];
+      const indice = tarjetas.findIndex((t) => t.offsetLeft > lista.scrollLeft + 8);
+      const destino = paso > 0 ? (lista.scrollLeft + lista.clientWidth >= lista.scrollWidth - 3 ? tarjetas[0] : tarjetas[indice])
+        : lista.scrollLeft < 8 ? tarjetas.at(-1) : tarjetas.findLast((t) => t.offsetLeft < lista.scrollLeft - 8);
+      lista.scrollLeft = destino?.offsetLeft ?? 0;
     };
-    // Una ubicación muy lejana encogería el mapa hasta volverlo inútil.
-    const yo = this.#yo && this.lista.some((c) => distancia(this.#yo, c) < 25) ? this.#yo : null;
-    return h('div', { class: 'cerca' },
+    const ver = (cafe) => {
+      if (cafe === this.#sel.cafe && !this.#actualizando) return;
+      this.#foto = false;
+      this.#cambiar({ cafe, mesa: null });
+    };
+    return h('div', { class: 'cerca', tabindex: -1 },
+      h('div', { class: 'encabezado' }, h('h2', {}, 'Cafeterías ', h('span', {}, String(this.lista.length))),
+        h('div', { class: 'controles' },
+          h('button', { class: 'paso', 'aria-label': 'Cafetería anterior', 'data-foco': 'anterior', onclick: () => mover(-1) }, icono('flecha')),
+          h('button', { class: 'paso', 'aria-label': 'Siguiente cafetería', 'data-foco': 'siguiente', onclick: () => mover(1) }, icono('flecha')),
+          h('button', { class: 'vista', 'data-foco': 'mapa', 'aria-expanded': String(this.#mapa), 'aria-controls': 'mapa-red',
+            onclick: () => {
+              this.#mapa = !this.#mapa;
+              this.#pintar();
+              if (this.#mapa) this.#caja.querySelector('.mapaRed').scrollIntoView({ block: 'nearest' });
+            } },
+          icono(this.#mapa ? 'lista' : 'mapa'), this.#mapa ? 'Ocultar mapa' : 'Ver mapa'))),
       this.#avisoLugar && h('p', { class: 'nota', role: 'status' }, this.#avisoLugar),
-      mapa(this.lista, yo, { actual: this.#sel.cafe, libres: (c) => this.#libres(c).length, alElegir: ver }),
+      this.#mapa && h('section', { id: 'mapa-red', class: 'mapaRed', 'aria-label': 'Cafeterías en Ciudad de México' },
+        mapa(this.lista, this.#yo, { actual: this.#sel.cafe, libres: (c) => this.#libres(c).length, alElegir: ver }),
+        h('div', { class: 'mapaPie' },
+          h('div', { class: 'sedeMapa', role: 'status' }, ...this.#datosMapa()),
+          h('button', { class: 'vista', 'data-foco': 'calles', onclick: () => this.#verCalles() }, icono('zona'), 'Ver calles')),
+        h('button', { class: 'principal', 'data-foco': 'verMesas', onclick: () => this.#ir('.detalle') }, 'Ver mesas', icono('flecha'))),
       h('div', { class: 'cafes' }, this.#ordenadas().map((c) => {
-        const r = this.#red[c.id];
         return h('button', { class: 'cafe', 'aria-pressed': String(c.id === this.#sel.cafe), 'data-foco': `c${c.id}`, onclick: () => ver(c.id) },
-          h('span', {}, h('b', {}, c.nombre), h('small', {}, c.colonia, this.#yo && `, ${lejos(distancia(this.#yo, c))}`)),
-          h('span', { class: 'dato' }, h('b', {}, `${dinero(c.centavosHora).replace('.00', '')} la hora`),
-            h('small', { class: r.mesas.length ? 'si' : '' }, !r.abierta ? 'No abre en ese horario' : r.mesas.length ? `${r.mesas.length} de ${c.mesas.length} mesas libres` : 'Llena en ese horario')));
+          imagen(c),
+          h('span', { class: 'nombre' }, h('b', {}, c.nombre), h('small', {}, c.colonia, this.#yo && ` · ${lejos(distancia(this.#yo, c))}`),
+            this.#cupo(c)),
+          h('span', { class: 'dato' }, h('b', {}, dinero(c.centavosHora).replace('.00', '')), ' / h'));
       })));
+  }
+
+  #cupo(c) {
+    const r = this.#red[c.id];
+    const n = r.mesas.length;
+    return h('small', { class: n ? 'cupo si' : 'cupo' },
+      !r.abierta ? 'Fuera de horario' : n ? `${n} ${n === 1 ? 'mesa libre' : 'mesas libres'}` : 'Sin mesas libres');
+  }
+
+  #actualizarCupos() {
+    for (const c of this.lista) {
+      const cupo = this.#caja.querySelector(`[data-foco="c${c.id}"]`)?.querySelector('.cupo');
+      if (!cupo) continue;
+      const nuevo = this.#cupo(c);
+      if (cupo.textContent === nuevo.textContent) continue;
+      cupo.replaceWith(nuevo);
+      const punto = this.#caja.querySelector(`[data-foco="p${c.id}"]`);
+      if (punto) {
+        const n = this.#libres(c).length;
+        punto.firstChild.textContent = String(n);
+        punto.classList.toggle('lleno', !n);
+        punto.setAttribute('aria-label', `${c.nombre}, ${c.colonia}, ${n} mesas libres`);
+      }
+    }
+  }
+
+  #datosMapa() {
+    const c = this.cafe;
+    return [h('b', {}, c.nombre), h('small', {}, c.colonia, ' · ', dinero(c.centavosHora).replace('.00', ''), ' / h')];
+  }
+
+  // Los controles de búsqueda no dependen de cuál cafetería se esté viendo.
+  #contexto() {
+    const diaSeleccionado = this.#sel.fecha;
+    const hoy = fecha(this.#ahora());
+    return JSON.stringify([diaSeleccionado, hoy, this.#llegadas(hoy)[0],
+      this.#yo, this.#avisoLugar, this.#mapa, this.#pasesVigentes()]);
+  }
+
+  #marcarCafe() {
+    for (const cafe of this.lista) {
+      const seleccionada = String(cafe.id === this.#sel.cafe);
+      for (const prefijo of ['c', 'p']) {
+        const control = this.#caja.querySelector(`[data-foco="${prefijo}${cafe.id}"]`);
+        if (control && control.getAttribute('aria-pressed') !== seleccionada) control.setAttribute('aria-pressed', seleccionada);
+      }
+    }
+    this.#caja.querySelector('.sedeMapa')?.replaceChildren(...this.#datosMapa());
   }
 
   #huecos() {
@@ -235,6 +417,9 @@ class DeskcupApp extends HTMLElement {
     const activo = enfocado?.dataset?.foco;
     const cursor = enfocado?.selectionStart;
     const barrido = this.#caja.querySelector('.barras')?.scrollLeft ?? 0;
+    const listaX = this.#caja.querySelector('.cafes')?.scrollLeft ?? 0;
+    const anterior = this.#caja.querySelector('.cafe[aria-pressed=true]')?.dataset.foco;
+    const horarios = this.#caja.querySelector('.horarios')?.open;
     const teniaPanel = !!this.#caja.querySelector('.fieltro');
     const mesa = c.mesas.find((m) => m.id === s.mesa);
     const premio = this.#tarjeta?.premios.find((p) => p.tipo === 'descuento');
@@ -242,27 +427,51 @@ class DeskcupApp extends HTMLElement {
     const bruto = c.centavosHora * s.horas + (s.panel ? this.catalogo.panelCentavos : 0);
     const total = bruto - Math.floor(bruto * pct / 100);
     const hasta = s.desde + s.horas * HORA;
-    const boton = h('button', { class: 'principal', 'data-foco': 'pagar', disabled: !mesa, onclick: () => this.#apartar(boton, premio) },
-      mesa ? `Apartar mesa ${mesa.id} por ${dinero(total)}` : 'Toca una mesa libre del plano');
+    const minutos = r.minutosLibres ?? {};
+    const ventana = mesa && minutos[mesa.id];
+    const finMesa = ventana && s.desde + ventana * 60;
+    const demo = this.catalogo.demoCentavos;
+    const precio = dinero(total).replace('.00', '');
+    const boton = h('button', { class: 'principal', 'data-foco': 'pagar', disabled: !mesa || this.#actualizando, onclick: () => this.#apartar(boton, premio) },
+      mesa ? `Apartar mesa ${mesa.id} · ${demo ? dinero(demo) : precio}` : 'Elige una mesa en el plano');
 
-    const detalle = h('section', { class: 'detalle', 'aria-label': c.nombre },
-      h('header', {}, h('div', {}, h('h2', {}, c.nombre), h('p', {}, c.detalle)),
-        h('dl', { class: 'medidas' }, h('div', {}, h('dt', {}, 'Internet'), h('dd', {}, `${c.mbps} Mbps`)),
-          h('div', {}, h('dt', {}, 'Horario'), h('dd', {}, c.cierra - c.abre === 24 ? '24 horas' : `${c.abre}:00 a ${c.cierra}:00`)))),
-      h('p', { class: 'estado', role: 'status' }, !r.abierta ? `Cerrada ${dia(s.desde)} de ${rango(s.desde, hasta)}. Prueba otra hora.`
-        : r.mesas.length ? `${dia(s.desde).replace(/^./, (x) => x.toUpperCase())}, de ${rango(s.desde, hasta)}` : `Llena de ${rango(s.desde, hasta)}. Abajo puedes ver a qué hora hay lugar.`),
-      plano(c, { libres: r.mesas, elegida: s.mesa, conPanel: s.panel, alElegir: (id) => { s.mesa = id; this.#pintar(); } }),
-      h('ul', { class: 'zonas' }, Object.entries(ZONAS).map(([z, color]) => h('li', {}, h('i', { style: `background:${color}` }), z)),
+    const detalle = h('section', { class: 'detalle', tabindex: -1, 'aria-label': c.nombre },
+      this.#actualizando && h('p', { class: 'error', role: 'alert' }, error || 'Actualizando disponibilidad…'),
+      h('header', {}, h('div', {}, h('h2', {}, c.nombre),
+        h('div', { class: 'medidas' }, h('span', {}, icono('zona'), c.colonia),
+          h('span', {}, icono('wifi'), `${c.mbps} Mbps`),
+          h('span', {}, icono('hora'), c.cierra - c.abre === 24 ? '24 horas' : `${c.abre}:00 – ${c.cierra}:00`))),
+        h('button', { class: 'vista', 'data-foco': 'foto', onclick: () => { this.#foto = !this.#foto; this.#pintar(); } },
+          icono(this.#foto ? 'plano' : 'foto'), this.#foto ? 'Ver plano' : 'Ver foto')),
+      h('p', { class: 'descripcion' }, c.detalle),
+      h('div', { class: 'lineaPlano' }, h('h3', {}, this.#foto ? 'El espacio' : 'Elige tu mesa'),
+        h('p', { class: 'estado', role: 'status' }, `${diaCorto(s.desde)} · Horas libres desde las ${hora(s.desde)}`)),
+      this.#foto ? h('div', { class: 'fotografia' }, imagen(c, `Interior ilustrativo de ${c.nombre}`), h('button', { class: 'principal', onclick: () => { this.#foto = false; this.#pintar(); this.#ir('.detalle'); } }, 'Elegir en el plano')) : plano(c, { libres: r.mesas, minutos, desde: s.desde, elegida: s.mesa, conPanel: s.panel, alElegir: (id) => { s.mesa = id; this.#pintar(); } }),
+      !this.#foto && h('ul', { class: 'disponibilidad', 'aria-label': 'Disponibilidad de mesas' },
+        h('li', {}, h('i', { class: 'libre' }), 'Disponible'),
         h('li', {}, h('i', { class: 'ocupada' }), 'No disponible')),
-      this.#huecos(),
-      h('div', { class: 'reservar' },
+      this.#horarioPlano(hasta),
+      r.mesas.length > 0 && Object.values(minutos).some(n => n > 0 && n < s.horas * 60) &&
+        h('p', { class: 'nota avisoTurno' }, 'Las mesas en gris no cubren toda tu estancia. Puedes elegir una duración menor.'),
+      !r.mesas.length && h('p', { class: 'avisoTurno', role: 'status' },
+        !r.abierta ? 'La cafetería está cerrada durante parte o todo ese horario. Ajusta la llegada o la duración.'
+          : 'Ninguna mesa está libre durante toda tu estancia. Prueba otra hora o una duración menor.'),
+      !this.#actualizando && !mesa && error && h('p', { class: 'error avisoTurno', role: 'alert' }, error),
+      mesa && h('div', { class: 'resumen', role: 'status' },
+        h('div', {}, h('b', {}, `Mesa ${mesa.id} · ${precio}`), h('small', {}, `${rango(s.desde, hasta)} · ${horas(s.horas)}`)),
+        h('button', { class: 'principal', 'data-foco': 'continuar', onclick: () => this.#ir('.reservar') }, 'Continuar', icono('flecha'))),
+      h('details', { class: 'horarios', open: horarios || !r.mesas.length },
+        h('summary', {}, 'Disponibilidad por hora'), this.#huecos()),
+      h('div', { class: 'reservar', tabindex: -1 },
         h('div', { class: 'incluye' },
           h('h3', {}, mesa ? `Mesa ${mesa.id}, para ${mesa.lugares === 1 ? 'una persona' : `${mesa.lugares} personas`}` : 'Tu mesa incluye'),
+          ventana > 0 && h('p', { class: 'limiteMesa' }, ventana >= 1440 ? 'Libre al menos 24 h.'
+            : `Libre hasta las ${hora(finMesa)}${fecha(finMesa) !== s.fecha ? ' del día siguiente' : ''}.`),
           h('ul', {},
             h('li', {}, 'Contactos al alcance de la mano'),
             h('li', {}, `Café ilimitado para una persona, uno cada ${this.catalogo.cafeCadaMin} minutos`),
             h('li', {}, 'Red de internet solo para quien reserva'),
-            h('li', {}, mesa ? `Ambiente de ${mesa.zona.toLowerCase()}` : 'Zona de trabajo separada del resto'))),
+            h('li', {}, 'Zona de trabajo separada del resto'))),
         h('div', { class: 'forma' },
           h('label', { class: 'opcion' }, h('input', { type: 'checkbox', checked: s.panel, disabled: !r.paneles, 'data-foco': 'panel', onchange: (e) => { s.panel = e.target.checked; this.#pintar(); } }),
             h('span', {}, h('b', {}, `Panel de privacidad, ${dinero(this.catalogo.panelCentavos).replace('.00', '')} por visita`),
@@ -271,22 +480,45 @@ class DeskcupApp extends HTMLElement {
             h('span', {}, h('b', {}, premio.texto), h('small', {}, 'Lo ganaste con tus visitas.'))),
           h('label', { class: 'campo' }, 'Nombre para tu pase',
             h('input', { value: s.nombre, maxlength: 40, autocomplete: 'given-name', 'data-foco': 'nombre', oninput: (e) => { s.nombre = e.target.value; } })),
+          mesa && h('div', { class: 'total' }, h('b', {}, `${demo ? 'Precio de lista' : 'Total'} · ${precio} MXN`),
+            h('small', {}, `${diaCorto(s.desde)} · ${rango(s.desde, hasta)}${s.panel ? ' · Con panel' : ''}${pct ? ' · −' + pct + '%' : ''}`)),
           boton,
-          h('p', { class: 'error', role: 'alert' }, error),
+          h('p', { class: 'error', role: 'alert' }, mesa && !this.#actualizando && error),
           h('p', { class: 'nota' }, this.catalogo.demoCentavos
             ? `Demostración: hoy se cobran ${dinero(this.catalogo.demoCentavos)} de verdad, con CoDi, y no se devuelven.`
             : 'Las cancelaciones y devoluciones las atiende la cafetería; el pago no se revierte solo.'))));
 
-    this.#caja.replaceChildren(this.#pendientes(), this.#filtros(),
-      h('div', { class: this.lista.length > 1 ? 'red' : '' }, this.lista.length > 1 && this.#lista(), detalle), this.#pintarTarjeta());
+    const previo = this.#caja.querySelector('.detalle');
+    const marco = this.#contexto();
+    if (previo && this.#marco === marco) {
+      // Conservar los nodos del carrusel evita perder el foco y la posición al cambiar de sede.
+      previo.replaceWith(detalle);
+      this.#caja.querySelector('[data-foco=fHora]').value = String(s.desde);
+      this.#caja.querySelector('[data-foco=fHoras]').value = String(s.horas);
+      this.#marcarCafe();
+      this.#actualizarCupos();
+    } else {
+      this.#marco = marco;
+      this.#caja.replaceChildren(this.#filtros(), this.#pendientes(),
+        h('div', { class: this.lista.length > 1 ? 'red' : '' }, this.lista.length > 1 && this.#lista(), detalle), this.#pintarTarjeta());
+      const lista = this.#caja.querySelector('.cafes');
+      if (lista) {
+        const actual = lista.querySelector('[aria-pressed=true]');
+        lista.scrollLeft = anterior === actual.dataset.foco ? listaX : actual.offsetLeft;
+      }
+    }
     if (teniaPanel) this.#caja.querySelector('.fieltro')?.classList.add('quieto');
     this.#caja.querySelector('.barras')?.scrollTo(barrido, 0);
     const foco = activo && this.#caja.querySelector(`[data-foco="${activo}"]`);
-    if (foco) { foco.focus({ preventScroll: true }); if (activo === 'nombre') foco.setSelectionRange(cursor, cursor); }
+    if (foco && foco !== enfocado) { foco.focus({ preventScroll: true }); if (activo === 'nombre') foco.setSelectionRange(cursor, cursor); }
+  }
+
+  #pasesVigentes() {
+    return (memoria.leer().reservas ?? []).filter((x) => x.hasta > this.#ahora());
   }
 
   #pendientes() {
-    const vivas = (memoria.leer().reservas ?? []).filter((x) => x.hasta > this.#ahora());
+    const vivas = this.#pasesVigentes();
     return vivas.length ? h('div', { class: 'pendientes' }, vivas.map((x) => h('button', { class: 'secundario', onclick: async () => {
       try { this.#mostrar(await pedir(this.api, `/reservas/${encodeURIComponent(x.id)}`)); } catch (e) { this.#pintar(e.message); }
     } }, `Tu pase: ${x.cafeNombre}, ${fecha(x.desde) === fecha(this.#ahora()) ? 'hoy' : diaCorto(x.desde)} ${hora(x.desde)}`))) : '';
@@ -297,22 +529,25 @@ class DeskcupApp extends HTMLElement {
     const metas = new Map(this.catalogo.premios.map((p) => [p.visita, p.texto]));
     const llenos = t?.enVuelta ?? 0;
     const n = Math.max(...metas.keys());
-    return h('section', { class: 'tarjeta' },
+    return h('section', { class: 'tarjeta', tabindex: -1 },
       h('div', {}, h('h2', {}, t ? `${t.nombre}, llevas ${t.visitas === 1 ? '1 visita' : `${t.visitas} visitas`}` : 'Cada visita suma'),
         h('p', {}, t ? `${t.siguiente.faltan === 1 ? 'Te falta 1 visita' : `Te faltan ${t.siguiente.faltan} visitas`} para tu siguiente premio: ${t.siguiente.texto.toLowerCase()}.`
           : 'Tu tarjeta se crea sola con tu primera reserva y funciona en todas las cafeterías. La barra la sella cuando llegas.'),
         t?.premios.length ? h('p', {}, h('b', {}, 'Por usar: '), t.premios.map((p) => p.texto).join('; ')) : ''),
       h('ol', { class: 'sellos', 'aria-label': `${llenos} de ${n} visitas` }, Array.from({ length: n }, (_, i) => i + 1).map((i) =>
-        h('li', { class: `${i <= llenos ? 'sellado' : ''} ${metas.has(i) ? 'meta' : ''}` }, h('i', {}, i <= llenos ? '' : String(i)), metas.has(i) && h('span', {}, metas.get(i))))));
+        h('li', { class: `${i <= llenos ? 'sellado' : ''} ${metas.has(i) ? 'meta' : ''}` }, h('i', {}, i <= llenos ? '' : String(i)), metas.has(i) && h('span', {}, metas.get(i))))),
+      h('ul', { class: 'beneficios' }, [...metas].map(([i, texto]) => h('li', {}, h('b', {}, i + ' · '), texto))));
   }
 
   async #apartar(boton, premio) {
     const s = this.#sel;
+    if (this.#actualizando) return;
     if (!s.nombre.trim()) {
       this.#caja.querySelector('.reservar .error').textContent = 'Escribe tu nombre para el pase.';
       return this.#caja.querySelector('[data-foco=nombre]').focus();
     }
     boton.disabled = true;
+    this.#caja.inert = true;
     boton.textContent = 'Generando tu cobro…';
     this.#parar();
     this.#turno++;
@@ -323,11 +558,14 @@ class DeskcupApp extends HTMLElement {
       } });
       memoria.guardar({ socio: v.socio, nombre: s.nombre });
       s.mesa = null;
+      this.#caja.inert = false;
       this.#mostrar(v);
     } catch (e) {
       await this.#cargarTarjeta();
       await this.#cargar(e.message).catch(() => this.#pintar(e.message));
       this.#temporizadores.push(setInterval(() => { if (!document.hidden) this.#cargar().catch(() => {}); }, 15000));
+    } finally {
+      this.#caja.inert = false;
     }
   }
 
