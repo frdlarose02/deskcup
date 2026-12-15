@@ -24,6 +24,7 @@ const trazos = {
   foto: 'M4 4h16v16H4ZM4 17l5-5 3 3 3-4 5 5M10 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
   plano: 'M3 3h18v18H3ZM3 12h9V3m0 18v-4m5-5h4',
   flecha: 'M4 12h16m-6-6 6 6-6 6',
+  check: 'M5 12l4 4L19 6',
 };
 function icono(nombre) {
   const ns = 'http://www.w3.org/2000/svg';
@@ -62,6 +63,7 @@ class DeskcupApp extends HTMLElement {
   #reserva = null;
   #desfase = 0;
   #horaElegida = null;
+  #horarioSugerido = null;
   #temporizadores = [];
   #turno = 0;
   #actualizando = false;
@@ -143,7 +145,10 @@ class DeskcupApp extends HTMLElement {
     this.#ultimaConsulta = '';
     this.#enlazar(null);
     this.dispatchEvent(new CustomEvent('deskcup:estado', { detail: { estado: 'explorar' } }));
-    await this.#cargar();
+    // La primera visita busca el horario más cercano. Un QR en una mesa conserva su llegada.
+    const sugerir = !this.#sel.desde && !this.#sel.mesa
+      ? (this.lista.length === 1 ? this.lista[0].id : 'red') : null;
+    await this.#cargar(undefined, sugerir);
     this.#temporizadores.push(setInterval(() => { if (!document.hidden) this.#cargar().catch(() => {}); }, 15000));
   }
 
@@ -157,12 +162,34 @@ class DeskcupApp extends HTMLElement {
     [s.desde] = this.#llegadas(s.fecha);
   }
 
-  async #cargar(error) {
+  async #cargar(error, sugerir = null) {
     const turno = ++this.#turno;
     const s = this.#sel;
     this.#ajustarHora();
-    const red = await pedir(this.api, `/disponibilidad?desde=${s.desde}&horas=${s.horas}`);
+    const consultaRed = (desde, alcance = null) => pedir(this.api,
+      `/disponibilidad?desde=${desde}&horas=${s.horas}${alcance ? '&sugerir=' + encodeURIComponent(alcance) : ''}`);
+    let red = await consultaRed(s.desde, sugerir);
     if (turno !== this.#turno || this.#reserva) return; // ya se eligió otra cosa
+    if (sugerir && red.siguiente) {
+      const anterior = s.desde;
+      const proxima = await consultaRed(red.siguiente);
+      if (turno !== this.#turno || this.#reserva) return;
+      const alcance = sugerir === 'red' ? this.lista : this.lista.filter(c => c.id === sugerir);
+      // Una disponibilidad puede cambiar mientras se consulta. No mostrar una sugerencia falsa.
+      if (alcance.some(c => proxima.cafeterias[c.id]?.mesas.length)) {
+        s.desde = proxima.desde;
+        s.fecha = fecha(s.desde);
+        s.mesa = null;
+        this.#horarioSugerido = { anterior, desde: s.desde };
+        if (sugerir !== 'red' && this.#horaElegida) this.#horaElegida = hora(s.desde);
+        red = proxima;
+      } else {
+        error = 'Ese horario acaba de ocuparse. Intenta buscar otro.';
+      }
+    } else if (sugerir && Object.hasOwn(red, 'siguiente') && !this.lista.some(c => (sugerir === 'red' || c.id === sugerir) && red.cafeterias[c.id]?.mesas.length)) {
+      error = 'No encontramos otro horario para esa duración. Prueba reservar menos horas.';
+    }
+    if (this.#horarioSugerido?.desde !== s.desde) this.#horarioSugerido = null;
     this.#red = red.cafeterias;
     this.#desfase = red.ahora - Date.now() / 1000;
     s.cafe ??= (this.#ordenadas().find((c) => this.#libres(c).length) ?? this.#ordenadas()[0]).id;
@@ -185,13 +212,14 @@ class DeskcupApp extends HTMLElement {
     this.#pintar(error);
   }
 
-  #cambiar(cambio) {
+  #cambiar(cambio, sugerir = null) {
+    if ('fecha' in cambio || 'desde' in cambio || 'horas' in cambio || 'cafe' in cambio) this.#horarioSugerido = null;
     Object.assign(this.#sel, cambio);
     this.#actualizando = true;
     const detalle = this.#caja.querySelector('.detalle');
     detalle.inert = true;
     detalle.setAttribute('aria-busy', 'true');
-    const carga = this.#cargar();
+    const carga = this.#cargar(undefined, sugerir);
     const turno = this.#turno;
     return carga.catch((e) => {
       if (turno !== this.#turno || this.#reserva) return;
@@ -427,8 +455,9 @@ class DeskcupApp extends HTMLElement {
     const finMesa = ventana && s.desde + ventana * 60;
     const demo = this.catalogo.demoCentavos;
     const precio = dinero(total).replace('.00', '');
+    const cobro = demo ? dinero(demo) : dinero(total);
     const boton = h('button', { class: 'principal', 'data-foco': 'pagar', disabled: !mesa || this.#actualizando, onclick: () => this.#apartar(boton, premio) },
-      mesa ? `Apartar mesa ${mesa.id} · ${demo ? dinero(demo) : precio}` : 'Elige una mesa en el plano');
+      mesa ? `Apartar y pagar ${cobro} con CoDi` : 'Elige una mesa en el plano');
 
     const detalle = h('section', { class: 'detalle', tabindex: -1, 'aria-label': c.nombre },
       this.#actualizando && h('p', { class: 'error', role: 'alert' }, error || 'Actualizando disponibilidad…'),
@@ -439,6 +468,9 @@ class DeskcupApp extends HTMLElement {
         h('button', { class: 'vista', 'data-foco': 'foto', onclick: () => { this.#foto = !this.#foto; this.#pintar(); } },
           icono(this.#foto ? 'plano' : 'foto'), this.#foto ? 'Ver plano' : 'Ver foto')),
       h('p', { class: 'descripcion' }, c.detalle),
+      this.#horarioSugerido && h('div', { class: 'sugerencia', role: 'status' }, icono('hora'),
+        h('div', {}, h('b', {}, 'Te sugerimos el primer horario con mesa disponible'),
+          h('small', {}, `No había mesas para toda tu estancia a las ${hora(this.#horarioSugerido.anterior)}. Nueva llegada: ${diaCorto(s.desde)} a las ${hora(s.desde)}.`))),
       h('div', { class: 'lineaPlano' }, h('h3', {}, this.#foto ? 'El espacio' : 'Elige tu mesa'),
         h('p', { class: 'estado', role: 'status' }, `${diaCorto(s.desde)} · Horas libres desde las ${hora(s.desde)}`)),
       this.#foto ? h('div', { class: 'fotografia' }, imagen(c, `Interior ilustrativo de ${c.nombre}`), h('button', { class: 'principal', onclick: () => { this.#foto = false; this.#pintar(); this.#ir('.detalle'); } }, 'Elegir en el plano')) : plano(c, { libres: r.mesas, minutos, desde: s.desde, elegida: s.mesa, conPanel: s.panel, alElegir: (id) => { s.mesa = id; this.#pintar(); } }),
@@ -448,13 +480,20 @@ class DeskcupApp extends HTMLElement {
       this.#horarioPlano(hasta),
       r.mesas.length > 0 && Object.values(minutos).some(n => n > 0 && n < s.horas * 60) &&
         h('p', { class: 'nota avisoTurno' }, 'Las mesas en gris no cubren toda tu estancia. Puedes elegir una duración menor.'),
-      !r.mesas.length && h('p', { class: 'avisoTurno', role: 'status' },
-        !r.abierta ? 'La cafetería está cerrada durante parte o todo ese horario. Ajusta la llegada o la duración.'
+      !r.mesas.length && h('div', { class: 'avisoTurno sinMesas' },
+        h('p', { role: 'status' }, !r.abierta ? 'La cafetería está cerrada durante parte o todo ese horario. Ajusta la llegada o la duración.'
           : 'Ninguna mesa está libre durante toda tu estancia. Prueba otra hora o una duración menor.'),
+        h('button', { class: 'secundario', 'data-foco': 'siguienteHora', disabled: this.#actualizando,
+          onclick: () => this.#cambiar({ mesa: null }, c.id) }, 'Buscar el siguiente horario', icono('flecha'))),
       !this.#actualizando && !mesa && error && h('p', { class: 'error avisoTurno', role: 'alert' }, error),
-      mesa && h('div', { class: 'resumen', role: 'status' },
-        h('div', {}, h('b', {}, `Mesa ${mesa.id} · ${precio}`), h('small', {}, `${rango(s.desde, hasta)} · ${horas(s.horas)}`)),
-        h('button', { class: 'principal', 'data-foco': 'continuar', onclick: () => this.#ir('.reservar') }, 'Continuar', icono('flecha'))),
+      mesa && h('div', { class: 'resumen' },
+        h('div', { class: 'resumenDatos', role: 'status' },
+          h('span', { class: 'resumenCheck', 'aria-hidden': 'true' }, icono('check')),
+          h('div', { class: 'resumenMesa' }, h('b', {}, `Mesa ${mesa.id} · ${c.nombre}`),
+            h('small', {}, `${diaCorto(s.desde)} · ${rango(s.desde, hasta)}`)),
+          h('div', { class: 'resumenPrecio' }, h('b', {}, precio), h('small', {}, demo ? 'Precio de lista' : 'Total MXN'),
+            demo && h('small', { class: 'cobroDemo' }, `Pagas ${cobro}`))),
+        h('button', { class: 'principal', 'data-foco': 'continuar', disabled: this.#actualizando, onclick: () => this.#ir('.reservar') }, 'Continuar', icono('flecha'))),
       h('details', { class: 'horarios', open: horarios || !r.mesas.length },
         h('summary', {}, 'Disponibilidad por hora'), this.#huecos()),
       h('div', { class: 'reservar', tabindex: -1 },
@@ -475,8 +514,10 @@ class DeskcupApp extends HTMLElement {
             h('span', {}, h('b', {}, premio.texto), h('small', {}, 'Lo ganaste con tus visitas.'))),
           h('label', { class: 'campo' }, 'Nombre para tu pase',
             h('input', { value: s.nombre, maxlength: 40, autocomplete: 'given-name', 'data-foco': 'nombre', oninput: (e) => { s.nombre = e.target.value; } })),
-          mesa && h('div', { class: 'total' }, h('b', {}, `${demo ? 'Precio de lista' : 'Total'} · ${precio} MXN`),
-            h('small', {}, `${diaCorto(s.desde)} · ${rango(s.desde, hasta)}${s.panel ? ' · Con panel' : ''}${pct ? ' · −' + pct + '%' : ''}`)),
+          mesa && h('div', { class: 'total' },
+            h('div', { class: 'totalFila' }, h('span', {}, demo ? 'Precio de lista' : 'Total'), h('b', {}, `${precio} MXN`)),
+            h('small', {}, `${diaCorto(s.desde)} · ${rango(s.desde, hasta)}${s.panel ? ' · Con panel' : ''}${pct ? ' · −' + pct + '%' : ''}`),
+            demo && h('div', { class: 'totalFila totalDemo' }, h('span', {}, 'Cobro real de la demo'), h('b', {}, `${cobro} MXN`))),
           boton,
           h('p', { class: 'error', role: 'alert' }, mesa && !this.#actualizando && error),
           h('p', { class: 'nota' }, this.catalogo.demoCentavos
@@ -616,19 +657,24 @@ class DeskcupApp extends HTMLElement {
     const copiar = h('button', { class: 'secundario', onclick: async () => {
       try { await navigator.clipboard.writeText(location.href); copiar.textContent = 'Enlace copiado'; } catch { copiar.textContent = 'Copia la dirección del navegador'; }
     } }, 'Copiar enlace');
+    const guardar = h('button', { class: 'secundario guardarQR', onclick: () => guardarQR(dibujo, `deskcup-${v.folio}.png`) }, 'Guardar QR');
     this.#caja.replaceChildren(h('div', { class: 'cobro' },
-      h('div', { class: 'marco' }, h('div', { class: 'qr' }, dibujo.svg)),
+      h('div', { class: 'marco' }, h('div', { class: 'qr' }, dibujo.svg),
+        guardar, h('p', { class: 'nota ayudaQR' }, 'Si pagas desde este celular, guarda el QR e impórtalo en tu app bancaria si lo permite.')),
       h('div', { class: 'texto' },
         h('h2', { tabindex: -1 }, `Paga ${dinero(v.centavos)} y la mesa ${v.mesa} es tuya`),
-        h('p', {}, `${v.cafeNombre}, ${dia(v.desde)}, de ${rango(v.desde, v.hasta)}${v.panel ? ', con panel' : ''}.`,
-          v.centavos !== v.lista && ` Precio de lista: ${dinero(v.lista)}.`),
+        h('p', {}, `${v.cafeNombre}, ${dia(v.desde)}, de ${rango(v.desde, v.hasta)}${v.panel ? ', con panel' : ''}.`),
+        v.centavos !== v.lista && h('div', { class: 'importeDemo' },
+          h('div', { class: 'totalFila' }, h('span', {}, 'Precio de lista'), h('b', {}, `${dinero(v.lista)} MXN`)),
+          h('div', { class: 'totalFila totalDemo' }, h('span', {}, 'Cobro real de la demo'), h('b', {}, `${dinero(v.centavos)} MXN`)),
+          h('small', {}, 'Este cobro simbólico es real y no se devuelve.')),
         h('div', { class: 'espera' }, reloj, h('span', { role: 'status' }, 'La mesa está apartada para ti. Si el tiempo se acaba, se libera.'), h('div', { class: 'linea' }, barra)),
         h('ol', {},
           h('li', {}, 'Abre la app de tu banco y entra a CoDi.'),
           h('li', {}, 'Escanea el código y revisa el concepto: ', h('b', {}, v.concepto), '.'),
           h('li', {}, 'Autoriza. Esta pantalla cambia sola cuando llega tu pago.')),
-        h('p', { class: 'nota' }, '¿Estás en el mismo celular? Guarda el código y ábrelo desde tu banco si lo permite, o abre el enlace en otra pantalla.'),
-        h('div', { class: 'acciones' }, h('button', { class: 'secundario', onclick: () => guardarQR(dibujo, `deskcup-${v.folio}.png`) }, 'Guardar código'), copiar))));
+        h('p', { class: 'nota' }, 'Si tu banco no permite importar el QR, abre este enlace en otra pantalla para escanearlo.'),
+        h('div', { class: 'acciones' }, copiar))));
     this.#temporizadores.push(setInterval(avanzar, 1000));
   }
 

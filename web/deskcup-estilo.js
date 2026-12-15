@@ -98,16 +98,37 @@ small { display:block; font-size:14px; color:var(--suave) }
 .fotografia { position:relative; text-align:center }
 .fotografia img { display:block; width:100%; aspect-ratio:1.65; object-fit:cover; border-radius:14px }
 .fotografia button { position:absolute; bottom:14px; left:50%; transform:translateX(-50%); width:max-content }
-.resumen { position:sticky; bottom:10px; z-index:2; background:var(--blanco); padding:10px 12px; margin-top:16px; border:1px solid var(--linea); border-radius:14px; box-shadow:0 4px 18px #172b3a14 }
-.resumen button { width:auto; padding:11px 14px }
+.resumen { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; position:sticky; bottom:max(10px,env(safe-area-inset-bottom)); z-index:2; background:var(--blanco); padding:12px; margin-top:16px; border:1px solid var(--verde); border-radius:14px; box-shadow:0 4px 18px #172b3a1f }
+.resumenDatos { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:10px; min-width:0 }
+.resumenCheck { display:grid; place-items:center; width:34px; height:34px; background:#dfebe0; border-radius:10px; color:#254b39 }
+.resumenCheck svg { width:21px; height:21px; stroke-width:2.6 }
+.resumenMesa b { display:block; line-height:1.2; overflow-wrap:anywhere }
+.resumenMesa small { margin-top:4px; line-height:1.25 }
+.resumenPrecio { text-align:right; white-space:nowrap; line-height:1.2 }
+.resumenPrecio b { font-size:22px; letter-spacing:-.035em }
+.resumenPrecio small { font-size:11px }
+.resumenPrecio .cobroDemo { margin-top:3px; color:#254b39; font-weight:700 }
+.resumen button { width:auto; min-height:44px; padding:11px 14px }
 .horarios { margin-top:16px }
 .horarios summary { cursor:pointer; font-size:15px; font-weight:600; padding:6px 0 }
 .total { padding:12px 0 0; border-top:1px solid var(--linea) }
+.totalFila { display:flex; justify-content:space-between; align-items:baseline; gap:12px; font-size:15px }
+.totalFila b { font-variant-numeric:tabular-nums; white-space:nowrap }
+.totalDemo { border-top:1px solid var(--linea); margin-top:10px; padding-top:10px; color:#254b39; font-weight:600 }
+.totalDemo b { font-size:20px }
+.importeDemo { background:var(--marfil); border:1px solid var(--linea); border-radius:12px; padding:14px; margin-top:16px }
+.importeDemo small { margin-top:7px }
+.sugerencia { display:flex; gap:10px; align-items:flex-start; padding:12px; background:#edf3eb; color:#254b39; border:1px solid #bccebd; border-radius:12px; margin-top:14px; font-size:14px }
+.sugerencia .icono { margin-top:2px }
+.sugerencia small { margin-top:3px; font-size:13px }
+.sinMesas { display:grid; gap:10px }
+.sinMesas button { display:inline-flex; justify-content:center; align-items:center; gap:8px; width:max-content; max-width:100%; min-height:44px; text-align:center }
 .plano { position:relative; container:mesas / inline-size } .plano svg { display:block; width:100%; height:auto }
 .mesa { display:grid; align-content:center; justify-items:center; gap:1px; line-height:1.08; position:absolute; border:0; border-radius:8%; background:var(--blanco); box-shadow:0 1px 3px #172b3a26,0 4px 8px #172b3a12; font-size:18px; font-weight:700; padding:0 }
 .mesa.libre,.disponibilidad .libre { background:#dfebe0; color:#254b39; border:1.5px solid var(--verde) }
 .mesa::after { content:""; position:absolute; inset:-9px -5px } .mesa:hover:not(:disabled) { background:#c9decd }
-.mesa[aria-pressed=true]:not(:disabled) { box-shadow:0 0 0 2px #fff,0 0 0 4px #254b39; border-color:#254b39 }
+.mesa[aria-pressed=true]:not(:disabled) { background:#254b39; color:#fff; box-shadow:0 0 0 2px #fff,0 0 0 4px #254b39; border-color:#254b39 }
+.mesa[aria-pressed=true]:not(:disabled):hover { background:#365f46 }
 .mesa[aria-pressed=true] b::before { content:"✓"; margin-right:.2em }
 .mesa.ocupada,.disponibilidad .ocupada { background:repeating-linear-gradient(135deg,#e9ebe9 0 4px,#d9dddc 4px 8px); border:1px solid #a9b1ae; color:#4d585b; opacity:1; box-shadow:none }
 .mesa b { font-size:clamp(12px,3.15cqw,21px); font-weight:700 }
@@ -165,6 +186,8 @@ small { display:block; font-size:14px; color:var(--suave) }
 .cobro { display:grid; background:var(--blanco); border-radius:8px; overflow:hidden }
 .marco { background:#dce3e2; padding:26px 18px; display:grid; place-items:center }
 .qr { position:relative; width:min(100%,320px); background:var(--blanco); padding:10px; border-radius:4px; text-align:center; box-shadow:0 2px 0 1px #172b3a22 } .qr svg { display:block; width:100%; height:auto }
+.guardarQR { width:min(100%,320px); min-height:44px; margin-top:17px; text-align:center; background:var(--blanco) }
+.ayudaQR { max-width:37ch; margin-top:8px; text-align:center; font-size:13px }
 .pase .marco { background:#dde7e6 } .pase .qr::before { content:""; position:absolute; inset:-11px -11px 14px; border:9px solid var(--tinta); border-bottom:0; border-radius:26px 26px 5px 5px }
 .nueva .qr::before { animation:abrazar .7s .15s cubic-bezier(.3,.9,.3,1) backwards } @keyframes abrazar { from { clip-path:inset(0 50% 100% 50%); } to { clip-path:inset(0) } }
 .codigo { display:block; font-size:34px; letter-spacing:.06em; line-height:1.2; padding-bottom:6px }
@@ -193,9 +216,15 @@ small { display:block; font-size:14px; color:var(--suave) }
   .detalle h2,.encabezado h2 { font-size:21px }
   .vista { font-size:13px; padding:8px 11px }
   .descripcion { font-size:14px }
-  .resumen { margin-inline:-10px; font-size:14px }
-  .resumen button { padding:10px; font-size:14px }
-  .resumen button svg { display:none }
+  .resumen { grid-template-columns:minmax(0,1fr); gap:8px; margin-inline:-8px; padding:10px; font-size:14px }
+  .resumenDatos { gap:8px }
+  .resumenCheck { width:30px; height:30px }
+  .resumenPrecio b { font-size:20px }
+  .resumen button { width:100%; min-height:44px; padding:10px; font-size:15px }
+  .guardarQR { background:var(--tinta); color:white; border-color:var(--tinta) }
+  .guardarQR:hover { background:var(--azul) }
+  .vista { min-height:36px }
+  .filtros select,.turno select { min-height:32px }
   .mesa { font-size:15px }
   .sellos i { width:38px; height:38px }
 }

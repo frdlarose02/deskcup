@@ -112,16 +112,18 @@ def _tomado(item, t):
 
 def _ocupacion(cafe, desde, hasta):
     """Recursos tomados (mesas y paneles) en cada media hora del rango."""
-    items = tabla().query(
-        KeyConditionExpression=Key("pk").eq(f"CAFE#{cafe['id']}")
-        & Key("sk").between(f"H#{desde}", f"H#{hasta}"),
-        ConsistentRead=True,
-    )["Items"]
+    consulta = {"KeyConditionExpression": Key("pk").eq(f"CAFE#{cafe['id']}")
+                & Key("sk").between(f"H#{desde}", f"H#{hasta}"), "ConsistentRead": True}
     t, tomados = ahora(), {}
-    for i in items:
-        if _tomado(i, t):
-            _, epoch, recurso = i["sk"].split("#")
-            tomados.setdefault(int(epoch), set()).add(recurso)
+    while True:
+        pagina = tabla().query(**consulta)
+        for i in pagina["Items"]:
+            if _tomado(i, t):
+                _, epoch, recurso = i["sk"].split("#")
+                tomados.setdefault(int(epoch), set()).add(recurso)
+        if not pagina.get("LastEvaluatedKey"):
+            break
+        consulta["ExclusiveStartKey"] = pagina["LastEvaluatedKey"]
     return tomados
 
 
@@ -179,11 +181,45 @@ def _libres(cafe, desde, hasta):
     }
 
 
-def disponibilidad(desde, horas):
+def _siguiente_llegada(cafes, desde, horas):
+    """Primera llegada posterior con una misma mesa libre durante toda la estancia."""
+    medianoche = int(_fecha(ahora()).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+    limite = medianoche + config.MAX_DIAS * DIA
+    duracion = horas * HORA
+    inicio = desde + BLOQUE
+    while inicio < limite:
+        fin = min(inicio + DIA, limite)
+        mejor = None
+        for cafe in cafes:
+            # Una consulta por sede y rango, incluyendo las estancias que cruzan medianoche.
+            ocupacion = _ocupacion(cafe, inicio, fin + duracion - 1)
+            recursos = {f"mesa{m['id']}" for m in cafe["mesas"]}
+            for llegada in _tramos(inicio, mejor if mejor is not None else fin):
+                bloques = _tramos(llegada, llegada + duracion)
+                if not all(_abierta(cafe, x) for x in bloques):
+                    continue
+                tomados = set().union(*(ocupacion.get(x, ()) for x in bloques))
+                if recursos - tomados:
+                    mejor = llegada
+                    break
+            if mejor == inicio:
+                return mejor
+        if mejor is not None:
+            return mejor
+        inicio = fin
+    return None
+
+
+def disponibilidad(desde, horas, sugerir=None):
     """Qué mesas hay en toda la red para un mismo horario."""
     _revisar_horario(desde, horas)
-    return {"ahora": ahora(), "desde": desde, "horas": horas, "cafeterias": {
-        c["id"]: _libres(c, desde, desde + horas * HORA) for c in config.CAFETERIAS.values()}}
+    cafes = config.CAFETERIAS.values()
+    red = {c["id"]: _libres(c, desde, desde + horas * HORA) for c in cafes}
+    resultado = {"ahora": ahora(), "desde": desde, "horas": horas, "cafeterias": red}
+    if sugerir:
+        alcance = list(cafes) if sugerir == "red" else [_cafeteria(sugerir)]
+        resultado["siguiente"] = None if any(red[c["id"]]["mesas"] for c in alcance) else _siguiente_llegada(alcance, desde, horas)
+    return resultado
 
 
 def dia(cafe_id, fecha):

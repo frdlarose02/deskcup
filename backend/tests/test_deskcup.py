@@ -107,6 +107,69 @@ def libres(desde=T0, horas=1, cafe="tres-tazas"):
     return r[1]["cafeterias"][cafe]
 
 
+def sugerencia(desde=T0, horas=1, alcance="red"):
+    codigo, r = llamar(handlers.consultar, "GET /disponibilidad", query={
+        "desde": str(desde), "horas": str(horas), "sugerir": alcance})
+    assert codigo == 200, r
+    return r
+
+
+def ocupar_bloque(cafe, mesa, desde, vence=0):
+    reservas.tabla().put_item(Item={"pk": f"CAFE#{cafe}", "sk": f"H#{desde}#mesa{mesa}",
+                                     "venceEn": vence})
+
+
+def test_sugerencia_respeta_primera_llegada_si_hay_mesa():
+    r = sugerencia()
+    assert r["desde"] == T0 and r["siguiente"] is None
+    assert r["cafeterias"]["tres-tazas"]["mesas"]
+
+
+def test_sugerencia_red_si_todas_las_mesas_estan_ocupadas():
+    for cafe in config.CAFETERIAS.values():
+        for mesa in cafe["mesas"]:
+            ocupar_bloque(cafe["id"], mesa["id"], T0)
+    r = sugerencia(horas=2)
+    assert not any(c["mesas"] for c in r["cafeterias"].values())
+    assert r["siguiente"] == T0 + config.BLOQUE
+    assert libres(r["siguiente"], horas=2)["mesas"]
+
+
+def test_sugerencia_no_confunde_mesas_distintas_en_bloques_consecutivos():
+    cafe = config.CAFETERIAS["tres-tazas"]
+    b = config.BLOQUE
+    # En cada uno de los tres primeros bloques hay una mesa, pero nunca la misma
+    # durante dos bloques consecutivos. La primera estancia de una hora inicia en T0 + 2b.
+    for i, libre in enumerate(["1", "2", "1"]):
+        for mesa in cafe["mesas"]:
+            if mesa["id"] != libre:
+                ocupar_bloque(cafe["id"], mesa["id"], T0 + i * b)
+    r = sugerencia(alcance=cafe["id"])
+    assert not r["cafeterias"][cafe["id"]]["mesas"]
+    assert r["siguiente"] == T0 + 2 * b
+    assert "1" in libres(r["siguiente"])["mesas"]
+
+
+def test_sugerencia_cafeteria_cerrada_recomienda_apertura_siguiente():
+    desde = T0 + 9 * config.HORA  # 21:00, ya cerró Tres Tazas
+    r = sugerencia(desde=desde, horas=2, alcance="tres-tazas")
+    assert not r["cafeterias"]["tres-tazas"]["mesas"]
+    assert r["siguiente"] == T0 + 19 * config.HORA  # sábado 07:00
+    assert libres(r["siguiente"], horas=2)["mesas"]
+
+
+def test_sugerencia_ignora_apartados_vencidos(reloj):
+    for mesa in config.CAFETERIAS["molino-norte"]["mesas"]:
+        ocupar_bloque("molino-norte", mesa["id"], T0, vence=reloj.t - 1)
+    assert sugerencia(alcance="molino-norte")["siguiente"] is None
+
+
+def test_sugerencia_fuera_del_horizonte_devuelve_nulo():
+    desde = T0 + 13 * reservas.DIA + 9 * config.HORA
+    r = sugerencia(desde=desde, alcance="tres-tazas")
+    assert r["siguiente"] is None
+
+
 def resumen(clave=CLAVE, cafe="tres-tazas", fecha="2026-12-11"):
     return llamar(handlers.cafeteria, "GET /cafeterias/{cafe}/resumen",
                   headers={"X-Clave-Operador": clave}, query={"fecha": fecha}, cafe=cafe)

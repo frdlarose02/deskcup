@@ -70,7 +70,8 @@ def consultar(evento):
     if clave == "GET /cafeterias":
         return reservas.catalogo()
     if clave == "GET /disponibilidad":
-        return reservas.disponibilidad(_entero(_consulta(evento, "desde")), _entero(_consulta(evento, "horas")))
+        return reservas.disponibilidad(_entero(_consulta(evento, "desde")), _entero(_consulta(evento, "horas")),
+                                       _consulta(evento, "sugerir"))
     if clave == "GET /socios/{socio}":
         return reservas.tarjeta(evento["pathParameters"]["socio"])
     return reservas.dia(evento["pathParameters"]["cafe"], _consulta(evento, "fecha"))
